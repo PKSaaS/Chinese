@@ -1704,6 +1704,13 @@ html.dark [style*=";color:#666"] { color: #9aa1ad !important; }
 
   .tab-bar .tab-search.active { background:#2c3e50; border-color:#2c3e50; box-shadow:0 -2px 8px rgba(0,0,0,0.15); }
   html.dark .tab-bar .tab-search.active { background:#34495e; border-color:#f5b041; }
+  .vplay { display:inline-flex; align-items:center; gap:10px; vertical-align:middle; width:min(280px,72vw); padding:6px 12px 6px 6px; border-radius:22px; background:#2c3e50; color:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; }
+  .vplay .vp-btn { width:32px; height:32px; border-radius:50%; background:#f39c12; display:flex; align-items:center; justify-content:center; font-size:14px; flex:none; }
+  .vplay .vp-bar { flex:1; height:5px; border-radius:3px; background:rgba(255,255,255,.25); overflow:hidden; }
+  .vplay .vp-fill { height:100%; width:0; background:#f39c12; }
+  .vplay .vp-t { font-size:12px; opacity:.85; min-width:30px; text-align:right; font-variant-numeric:tabular-nums; }
+  .vplay.loading .vp-btn { opacity:.6; }
+  html.dark .vplay { background:#34495e; }
 </style>
 <script>try{var t=localStorage.getItem("cmv-theme");if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");}catch(e){}</script>
 </head>
@@ -14956,6 +14963,46 @@ function showRdDeck(id){
                     (i < L.length-1 ? link(L[i+1], 'ln-next', 'Lesson ' + L[i+1].n + ' →') : '');
     det.appendChild(nav);
   });
+})();
+</script>
+<script>
+(function(){
+  // One shared player instead of 146 native <audio controls> (those were laggy on phones).
+  var player = new Audio(); player.preload = 'auto';
+  var active = null, warmed = {};
+  function fmt(t){ t = Math.max(0, Math.round(t || 0)); return Math.floor(t/60) + ':' + ('0' + t%60).slice(-2); }
+  function setIcon(el, playing){ el.querySelector('.vp-btn').textContent = playing ? '⏸' : '▶'; }
+  document.querySelectorAll('.listen-write audio').forEach(function(a){
+    var b = document.createElement('span'); b.className = 'vplay'; b.dataset.src = a.getAttribute('src');
+    b.innerHTML = '<span class="vp-btn">▶</span><span class="vp-bar"><span class="vp-fill"></span></span><span class="vp-t">0:00</span>';
+    a.parentNode.replaceChild(b, a);
+  });
+  function warm(sec){ // fetch the other clips of this lesson so the next tap starts instantly
+    if (!sec) return;
+    sec.querySelectorAll('.vplay').forEach(function(x){ var u = x.dataset.src; if (!warmed[u]) { warmed[u] = 1; fetch(u).catch(function(){ warmed[u] = 0; }); } });
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('.vplay'); if (!b) return;
+    e.preventDefault();
+    if (active === b) { if (player.paused) player.play(); else player.pause(); return; }
+    if (active) { setIcon(active, false); active.classList.remove('loading'); }
+    document.querySelectorAll('audio').forEach(function(a){ a.pause(); });
+    active = b; b.classList.add('loading'); setIcon(b, true);
+    player.src = b.dataset.src; player.currentTime = 0;
+    var p = player.play(); if (p && p.catch) p.catch(function(){ b.classList.remove('loading'); setIcon(b, false); });
+    warm(b.closest('.listen-write'));
+  });
+  player.addEventListener('playing', function(){ if (active) { active.classList.remove('loading'); setIcon(active, true); } });
+  player.addEventListener('pause', function(){ if (active) setIcon(active, false); });
+  player.addEventListener('timeupdate', function(){
+    if (!active) return;
+    var d = player.duration || 0;
+    active.querySelector('.vp-fill').style.width = d ? (100 * player.currentTime / d) + '%' : '0';
+    active.querySelector('.vp-t').textContent = fmt(player.currentTime);
+  });
+  player.addEventListener('ended', function(){ if (active) { setIcon(active, false); active.querySelector('.vp-fill').style.width = '100%'; } });
+  // other app audio (e.g. tone clips) stops the voice message
+  document.addEventListener('play', function(e){ if (e.target !== player) player.pause(); }, true);
 })();
 </script>
 <script>
