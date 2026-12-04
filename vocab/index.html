@@ -14958,5 +14958,60 @@ function showRdDeck(id){
   });
 })();
 </script>
+<script>
+(function(){
+  // Previous / next buttons at the bottom of the Reading and Listening tabs (same look as in lessons).
+  function btn(cls, label, title, fn){
+    return '<a href="#" class="' + cls + '" onclick="event.preventDefault();' + fn + '"><small>' + label + '</small>' + title + '</a>';
+  }
+  function bar(id, parent){
+    var d = document.createElement('div'); d.className = 'lesson-nav'; d.id = id; parent.appendChild(d); return d;
+  }
+  function toTop(el){ setTimeout(function(){ el.scrollIntoView({ behavior:'smooth', block:'start' }); }, 60); }
+
+  // Reading: decks in chip order (L0, L22 … newest)
+  var rdNav = document.querySelector('#tab-reading .rd-nav');
+  if (rdNav && window.showRdDeck) {
+    var decks = [].map.call(rdNav.querySelectorAll('a'), function(a){
+      var id = a.getAttribute('href').slice(1), h = document.getElementById(id === 'rdOld' ? 'rdOldTitle' : id);
+      var t = h ? h.textContent.trim().split('\n')[0].replace(/^(Lesson \d+|L\d+)\s*—\s*/, '') : a.textContent;
+      return { id: id, chip: a.textContent.trim(), title: t };
+    });
+    var rdBar = bar('rdPN', rdNav.closest('.reading-wrap') || document.getElementById('tab-reading'));
+    var origRd = window.showRdDeck;
+    window.showRdDeck = function(id){
+      origRd(id);
+      var i = decks.map(function(d){ return d.id; }).indexOf(id);
+      rdBar.innerHTML = (i > 0 ? btn('ln-prev', '← ' + decks[i-1].chip, decks[i-1].title, "showRdDeck('" + decks[i-1].id + "');rdGoTop()") : '') +
+                        (i >= 0 && i < decks.length-1 ? btn('ln-next', decks[i+1].chip + ' →', decks[i+1].title, "showRdDeck('" + decks[i+1].id + "');rdGoTop()") : '');
+    };
+    window.rdGoTop = function(){ toTop(rdNav); };
+    var on = rdNav.querySelector('a.rd-on');
+    showRdDeck(on ? on.getAttribute('href').slice(1) : decks[decks.length-1].id);
+  }
+
+  // Listening: lessons in chip order
+  var lsNav = document.getElementById('lsNav');
+  if (lsNav && window.showLsLesson) {
+    var ls = [].map.call(lsNav.querySelectorAll('a'), function(a){ return +a.dataset.n; });
+    var lsBar = bar('lsPN', lsNav.parentNode);
+    var titles = {};
+    document.querySelectorAll('.tl-card[onclick*="showLesson"]').forEach(function(c){
+      var n = (c.querySelector('.tl-time') || {}).textContent, en = c.querySelector('.tl-en');
+      var m = n && n.match(/Lesson (\d+)/); if (m && en) titles[+m[1]] = en.textContent;
+    });
+    var origLs = window.showLsLesson;
+    window.showLsLesson = function(n){
+      origLs(n);
+      var i = ls.indexOf(n);
+      lsBar.innerHTML = (i > 0 ? btn('ln-prev', '← Lesson ' + ls[i-1], titles[ls[i-1]] || '', 'showLsLesson(' + ls[i-1] + ');lsGoTop()') : '') +
+                        (i >= 0 && i < ls.length-1 ? btn('ln-next', 'Lesson ' + ls[i+1] + ' →', titles[ls[i+1]] || '', 'showLsLesson(' + ls[i+1] + ');lsGoTop()') : '');
+    };
+    window.lsGoTop = function(){ toTop(lsNav); };
+    var cur = lsNav.querySelector('a.rd-on');
+    showLsLesson(cur ? +cur.dataset.n : ls[ls.length-1]);
+  }
+})();
+</script>
 </body>
 </html>
